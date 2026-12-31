@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Astrax Aim Replay Lab</title>
+<style>body{font:15px system-ui;margin:16px;background:#061226;color:#eef6ff}h1{color:#22d3ee}
+canvas{width:100%;height:220px;background:#0b1f3f;border-radius:8px}input[type=range]{width:100%}
+pre{white-space:pre-wrap;background:#0b1f3f;padding:10px;border-radius:8px}</style>
+<h1>Aim Replay Lab</h1><input type="file" id="f" accept=".json"><pre id="info">Chọn file replay.</pre>
+<p>Yaw (cyan), hướng tới mục tiêu (trắng), đòn đánh (chấm xanh)</p><canvas id="yaw" width="1000" height="220"></canvas>
+<p>Pitch</p><canvas id="pitch" width="1000" height="220"></canvas>
+<input type="range" id="pos" min="0" value="0"><pre id="cur"></pre>
+<script>
+const $=i=>document.getElementById(i);let ev=[],U=[];
+function unwrap(list,key){let prev=null,acc=0;return list.map(e=>{let v=e[key];
+  if(prev!==null){let d=((v-prev)%360+540)%360-180;acc+=d}else acc=v;prev=v;return acc})}
+function draw(id,vals,marks){const c=$(id),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);
+  if(!ev.length)return;const t0=ev[0].t,span=Math.max(1,ev[ev.length-1].t-t0);
+  const all=vals.concat(marks.map(m=>m.v)),lo=Math.min(...all),hi=Math.max(...all),R=Math.max(1,hi-lo);
+  const X=t=>10+(t-t0)/span*980,Y=v=>205-(v-lo)/R*190;
+  g.strokeStyle="#22d3ee";g.lineWidth=2;g.beginPath();vals.forEach((v,i)=>g[i?"lineTo":"moveTo"](X(ev[i].t),Y(v)));g.stroke();
+  marks.forEach(m=>{g.fillStyle=m.c;g.beginPath();g.arc(X(m.t),Y(m.v),4,0,7);g.fill()});
+  const x=X(ev[+$("pos").value].t);g.fillStyle="#fbbf24";g.fillRect(x,0,2,220)}
+function show(){if(!ev.length)return;const marks=[];
+  ev.forEach((e,i)=>{if(e.type!=="hit")return;const near=U[i]+(((e.bearing-e.yaw)%360+540)%360-180);
+    marks.push({t:e.t,v:U[i],c:"#3b82f6"},{t:e.t,v:near,c:"#ffffff"})});
+  draw("yaw",U,marks);draw("pitch",ev.map(e=>e.pitch),ev.filter(e=>e.type==="hit").map(e=>({t:e.t,v:e.pitch,c:"#3b82f6"})));
+  const e=ev[+$("pos").value];
+  $("cur").textContent=`+${((e.t-ev[0].t)/1000).toFixed(2)}s ${e.type} yaw=${e.yaw.toFixed(2)} pitch=${e.pitch.toFixed(2)} ping=${e.ping}`+
+    (e.type==="hit"?` khoảng cách=${e.distance.toFixed(2)} lệch yaw=${((((e.yaw-e.bearing)%360+540)%360)-180).toFixed(2)}°`:"")}
+$("pos").oninput=show;
+$("f").onchange=async x=>{try{const d=JSON.parse(await x.target.files[0].text());
+  ev=d.events.sort((a,b)=>a.t-b.t);U=unwrap(ev,"yaw");$("pos").max=Math.max(0,ev.length-1);$("pos").value=0;
+  const {events,...head}=d;$("info").textContent=JSON.stringify(head,null,2);show()}
+  catch(err){$("info").textContent="File không hợp lệ: "+err.message}};
+</script>

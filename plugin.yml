@@ -1,0 +1,13 @@
+name: AstraxAnti
+version: 0.5.0
+main: vn.astrax.anti.AstraxAnti
+api-version: '1.21'
+depend: [packetevents]
+commands:
+  astrax:
+    usage: /astrax <reload|vl|review|ban|clear|record|debug|status>
+    permission: astrax.staff
+permissions:
+  astrax.staff: {default: op}
+  astrax.alerts: {default: op}
+  astrax.bypass: {default: false}

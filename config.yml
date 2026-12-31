@@ -1,0 +1,44 @@
+cancel-hits: false
+vl-decay-per-second: 0.02
+combat-window-ms: 2000
+skip-if-mspt-above: 45
+skip-if-ping-above: 400
+review:
+  min-categories: 2      # số nhóm tín hiệu độc lập (ML không tính)
+  min-vl: 4.0
+punish:
+  auto: false            # khuyến nghị giữ false
+  min-categories: 3
+  min-vl: 15.0
+  command: "ban %player% AstraxAnti"
+discord:
+  webhook: ""
+  min-seconds-between: 10
+dashboard:
+  enabled: false
+  bind: 127.0.0.1        # đừng mở ra Internet
+  port: 8765
+  token: ""              # trống = tự sinh
+checks:
+  aim-gcd:      {enabled: true, buffer: 5}
+  aim-constant: {enabled: true, buffer: 5}
+  aim-snap:     {enabled: true, buffer: 2}
+  aim-lock:     {enabled: true, buffer: 1}
+  snap-back:    {enabled: true, buffer: 2}
+  bad-pitch:    {enabled: true, buffer: 1}
+  no-swing:     {enabled: true, buffer: 3}
+  switch-aura:  {enabled: true, buffer: 3}
+  wall-hit:     {enabled: true, buffer: 3}
+  silent-aim:   {enabled: true, buffer: 2}
+  reach:        {enabled: true, buffer: 3}
+  multi-aura:   {enabled: true, buffer: 2}
+  bad-state:    {enabled: true, buffer: 3}
+  autoclick:    {enabled: true, buffer: 3}
+  ml:           {enabled: true, buffer: 5}
+thresholds:
+  snap-angle: 35.0
+  lock-mean-error: 1.2   # độ
+  lock-std-error: 0.6
+  hitbox-expand: 0.30
+  reach-max: 3.30
+  click-cv: 0.08
