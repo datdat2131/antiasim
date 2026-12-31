@@ -6,11 +6,6 @@ skip-if-ping-above: 400
 review:
   min-categories: 2      # số nhóm tín hiệu độc lập (ML không tính)
   min-vl: 4.0
-punish:
-  auto: false            # khuyến nghị giữ false
-  min-categories: 3
-  min-vl: 15.0
-  command: "ban %player% AstraxAnti"
 discord:
   webhook: ""
   min-seconds-between: 10
@@ -42,3 +37,10 @@ thresholds:
   hitbox-expand: 0.30
   reach-max: 3.30
   click-cv: 0.08
+
+alerts:
+  cooldown-seconds: 3
+  format: "[AstraxAnti] %player% » %check% x%count% VL=%vl% ping=%ping% (%info%)"
+exempt:
+  worlds: []
+  names: []

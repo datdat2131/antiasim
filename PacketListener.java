@@ -29,6 +29,7 @@ final class PacketListener extends PacketListenerAbstract {
         long now = System.currentTimeMillis();
         if (e.getPacketType() == PacketType.Play.Client.ANIMATION) {
             d.swung = true;
+            if (!d.digging) d.swings++;
             if (d.exempt || d.digging || now < d.lagUntil || now - d.lastAttack > s.combatMs()) return;
             String info = d.clicks.click(System.nanoTime(), s.clickCv());
             if (info != null) plugin.flag(id, "autoclick", info);

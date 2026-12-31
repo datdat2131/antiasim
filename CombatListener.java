@@ -38,6 +38,7 @@ final class CombatListener implements Listener {
         long now = System.currentTimeMillis();
         if (d.exempt || now < d.lagUntil) return;
         d.lastAttack = now;
+        d.hits++;
         Settings s = plugin.settings;
         boolean bad = false;
 

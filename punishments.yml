@@ -1,0 +1,38 @@
+# off = không làm gì | dry-run = chỉ ghi "sẽ phạt" | enforce = phạt thật
+mode: dry-run
+window-minutes: 10       # chỉ đếm vi phạm gần đây
+remember-days: 30        # nhớ số lần đã phạt để lên bậc
+min-quality: 0.5         # ping cao / lag quá mức này thì không phạt
+safety:
+  max-per-10-minutes: 5  # quá số này thì tự ngưng phạt (nghi check lỗi), /astrax reload để mở lại
+ban-wave:
+  interval-minutes: 60   # lệnh bắt đầu bằng "wave:" được gom lại chạy theo đợt
+manual-ban-command: "ban %player% AstraxAnti"
+
+# steps: lần 1 chạy bước 1, lần 2 bước 2, ... (hết bước thì lặp bước cuối)
+# "kick: <tin nhắn>" | "wave: <lệnh>" | "<lệnh console>"
+# biến: %player% %uuid% %group% %flags% %checks%
+groups:
+  aim:
+    checks: [aim-gcd, aim-constant, aim-snap, aim-lock, snap-back, silent-aim]
+    flags: 8             # tổng số lần vi phạm trong nhóm
+    min-checks: 2        # ít nhất 2 check khác nhau
+    steps:
+      - "kick: AstraxAnti: hành vi ngắm bất thường"
+      - "kick: AstraxAnti: cảnh cáo lần cuối"
+      - "wave: ban %player% AstraxAnti aim"
+  combat:
+    checks: [reach, multi-aura, wall-hit, switch-aura, no-swing, autoclick, bad-state]
+    flags: 10
+    min-checks: 2
+    steps:
+      - "kick: AstraxAnti: giao tranh bất thường"
+      - "kick: AstraxAnti: cảnh cáo lần cuối"
+      - "wave: ban %player% AstraxAnti combat"
+  impossible:            # client thật không thể làm được
+    checks: [bad-pitch]
+    flags: 3
+    min-checks: 1
+    steps:
+      - "kick: AstraxAnti: gói tin không hợp lệ"
+      - "ban %player% AstraxAnti"

@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>vn.astrax</groupId>
   <artifactId>AstraxAnti</artifactId>
-  <version>0.5.1</version>
+  <version>0.7.0</version>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -44,10 +44,10 @@
               <fileset dir="${project.basedir}" includes="*.java" excludes="CoreTest.java"/>
             </copy>
             <copy todir="${project.build.directory}/flat/res" flatten="true" overwrite="true">
-              <fileset dir="${project.basedir}" includes="src/**/plugin.yml,src/**/config.yml,src/**/dashboard.html"/>
+              <fileset dir="${project.basedir}" includes="src/**/plugin.yml,src/**/config.yml,src/**/dashboard.html,src/**/punishments.yml"/>
             </copy>
             <copy todir="${project.build.directory}/flat/res" overwrite="true">
-              <fileset dir="${project.basedir}" includes="plugin.yml,config.yml,dashboard.html"/>
+              <fileset dir="${project.basedir}" includes="plugin.yml,config.yml,dashboard.html,punishments.yml"/>
             </copy>
           </target></configuration>
         </execution></executions>

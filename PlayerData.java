@@ -20,6 +20,8 @@ final class PlayerData {
     }
 
     volatile boolean swung = true;
+    volatile int swings;              // chỉ luồng netty ghi
+    int hits;                         // chỉ main thread
     volatile long lastAttack, lastPacket, lagUntil;
     volatile boolean exempt = true, digging;
     volatile int ping;
