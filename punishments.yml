@@ -14,6 +14,16 @@ safety:                  # chống bắt nhầm, chỉ áp dụng cho lệnh kic
   same-check-players: 4  # 1 check báo từ ngần này người = nghi check lỗi
 
 Punishments:
+  Bot:                   # đánh trúng bot bẫy (mỗi bot tính 1 lần)
+    remove-violations-after: 600
+    min-waves: 1
+    checks: [trap]
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "4:0 [kick] &3&lASTRAX\n\n&cBạn bị kick vì nghi ngờ dùng KillAura (đánh bot)\n&7Mã: &b%case%"
+      - "10:10 ban %player% Unfair Advantage (KillAura)"
+
   Impossible:
     remove-violations-after: 300
     min-waves: 1         # phải tái diễn qua mấy đợt (cách nhau 30 giây)
@@ -27,7 +37,7 @@ Punishments:
   KillAura:
     remove-violations-after: 600
     min-waves: 2
-    checks: [trap, multi-aura, silent-aim, snap-back]
+    checks: [multi-aura, silent-aim, snap-back]
     commands:
       - "1:1 [alert]"
       - "1:1 [log]"

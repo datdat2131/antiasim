@@ -15,7 +15,7 @@ dashboard:
   port: 8765
   token: ""              # trống = tự sinh
 checks:
-  trap:         {enabled: true, buffer: 2}
+  trap:         {enabled: true, buffer: 1}
   move-fix:     {enabled: true, buffer: 3}
   aim-gcd:      {enabled: true, buffer: 8}
   aim-constant: {enabled: true, buffer: 5}
@@ -34,8 +34,10 @@ checks:
   ml:           {enabled: true, buffer: 5}
 probe:
   enabled: true
-  interval-seconds: 15     # tối đa một bẫy mỗi ngần này, khi đang giao tranh
+  interval-seconds: 6      # khi đang giao tranh, khoảng mỗi ngần này có 1 bot
   lifetime-ticks: 30
+  scale: 0.35              # độ nhỏ của bot
+  distance: 2.4            # cách lưng người chơi
 thresholds:
   snap-angle: 35.0
   lock-mean-error: 1.2   # độ

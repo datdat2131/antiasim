@@ -45,10 +45,6 @@ final class CombatListener implements Listener {
     public void attack(PrePlayerAttackEntityEvent e) {
         Player p = e.getPlayer();
         PlayerData d = plugin.data.get(p.getUniqueId());
-        if (d != null && plugin.probes.hit(p, e.getAttacked())) {
-            e.setCancelled(true);
-            return;
-        }
         if (d == null || !(e.getAttacked() instanceof LivingEntity target)) return;
         plugin.refresh(p, d);
         long now = System.currentTimeMillis();

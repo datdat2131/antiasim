@@ -1,4 +1,4 @@
-# AstraxAnti 0.13.0 (bản thử nghiệm, CHƯA kiểm chứng trên server)
+# AstraxAnti 0.14.0 (bản thử nghiệm, CHƯA kiểm chứng trên server)
 
 ## Build bằng GitHub (không cần cài gì)
 1. Tải toàn bộ file lên gốc repo.
