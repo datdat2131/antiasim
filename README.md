@@ -1,4 +1,4 @@
-# AstraxAnti 0.11.0 (bản thử nghiệm, CHƯA kiểm chứng trên server)
+# AstraxAnti 0.13.0 (bản thử nghiệm, CHƯA kiểm chứng trên server)
 
 ## Build bằng GitHub (không cần cài gì)
 1. Tải toàn bộ file lên gốc repo.
@@ -54,10 +54,6 @@ File cũ không tự xoá; hãy dọn định kỳ. `confidence` là điểm heu
 Mạng nơ-ron theo chuỗi, embedding, hiệu chỉnh độ tin cậy, phát hiện model drift, so sánh phiên,
 integration test với server thật, benchmark. Các phần này cần dữ liệu thật.
 
-## Xử phạt (0.7)
-Cấu hình trong `plugins/AstraxAnti/punishments.yml`. Mặc định `mode: enforce`: tự kick và ban.
-Đổi thành `dry-run` rồi `/astrax reload` nếu chỉ muốn ghi log.
-- Nhóm check, ngưỡng số lần, bậc phạt tăng dần, ban wave, cầu chì chống phạt hàng loạt.
-- Lệnh tempban cần plugin quản lý ban (ví dụ LiteBans, EssentialsX).
-- Miễn trừ: `exempt.worlds`, `exempt.names`, quyền `astrax.bypass.<check>`.
-- `/astrax help` xem lệnh.
+## Xử phạt (0.13)
+`punishments.yml` viết kiểu Grim: `"MỐC:LẶP lệnh"`. Xem chú thích đầu file.
+Bắt nhầm: `/astrax fp <tên>`, nếu đã ban thì thêm `/pardon <tên>`.

@@ -46,7 +46,7 @@ thresholds:
 
 alerts:
   cooldown-seconds: 3
-  format: "&3&lASTRAX &8» &f%player% &7nghi &c%check% &8[&ex%count%&8] &7VL &f%vl% &8| &7ping &f%ping% &8(%info%)"
+  format: "&3&lASTRAX &8» &f%player% &7failed &c%check_name% &8(&7x&c%vl%&8) &7%verbose% &8| &7ping &f%ping%"
 exempt:
   worlds: []
   names: []

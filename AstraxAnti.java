@@ -29,7 +29,7 @@ public final class AstraxAnti extends JavaPlugin {
     private PunishmentService punishService;
     ProbeService probes;
     private final Set<UUID> muted = new HashSet<>();
-    private final Map<String, Long> lastAlert = new HashMap<>();
+    
     private final ViolationManager violations = new ViolationManager();
     private final Map<String, Integer> stats = new TreeMap<>();
     private final Map<UUID, String> recording = new HashMap<>();
@@ -48,7 +48,6 @@ public final class AstraxAnti extends JavaPlugin {
         probes = new ProbeService(this);
         Bukkit.getPluginManager().registerEvents(probes, this);
         Bukkit.getScheduler().runTaskTimer(this, this::autoProbe, 40, 20);
-        Bukkit.getScheduler().runTaskTimer(this, () -> punishService.tick(), 1200, 1200);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
         Bukkit.getOnlinePlayers().forEach(this::track);
         packets = new PacketListener(this);
@@ -261,18 +260,6 @@ public final class AstraxAnti extends JavaPlugin {
         }
         append("evidence.jsonl", new Gson().toJson(ev));
 
-        long cooldown = getConfig().getLong("alerts.cooldown-seconds") * 1000;
-        if (System.currentTimeMillis() - lastAlert.getOrDefault(id + check, 0L) >= cooldown) {
-            lastAlert.put(id + check, System.currentTimeMillis());
-            announce(getConfig().getString("alerts.format", "%player% %check% (%info%)")
-                    .replace("%player%", p.getName())
-                    .replace("%check%", check)
-                    .replace("%count%", String.valueOf(punishService.counts(id).getOrDefault(check, 0)))
-                    .replace("%vl%", String.format("%.1f", ViolationManager.total(r)))
-                    .replace("%ping%", String.valueOf(p.getPing()))
-                    .replace("%info%", info));
-        }
-
         var c = getConfig();
         Level level = ViolationManager.meets(r, 3, 15) ? Level.PUNISH
                 : ViolationManager.meets(r, c.getInt("review.min-categories"), c.getDouble("review.min-vl")) ? Level.REVIEW
@@ -284,7 +271,7 @@ public final class AstraxAnti extends JavaPlugin {
                     "**Cần xem xét: " + p.getName() + "** (" + level + ", " + verdict.label() + ", tin cậy " + String.format("%.2f", verdict.confidence()) + ")\nVL: " + r.vl
                             + "\nLịch sử:\n" + String.join("\n", r.history.stream().skip(Math.max(0, r.history.size() - 5)).toList()));
         }
-        punishService.evaluate(p, verdict.quality());
+        punishService.evaluate(p, check, verdict.quality(), info);
     }
 
     void clearViolations(UUID id) {
@@ -319,7 +306,7 @@ public final class AstraxAnti extends JavaPlugin {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String alias, String[] a) {
         if (a.length == 1)
-            return List.of("help", "reload", "alerts", "debug", "review", "top", "banwave", "info", "vl", "status", "ban", "clear", "record", "probe")
+            return List.of("help", "reload", "alerts", "debug", "review", "top", "info", "vl", "status", "ban", "clear", "record", "probe", "fp")
                     .stream().filter(x -> x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();
         return null; // gợi ý tên người chơi
     }
@@ -330,8 +317,8 @@ public final class AstraxAnti extends JavaPlugin {
         if (sub.equals("reload")) { reloadConfig(); load(); punishService.reload(); s.sendMessage("Đã tải lại."); return true; }
         if (sub.isEmpty() || sub.equals("help")) {
             s.sendMessage(Text.of("&3&lASTRAX ANTICHEAT &8— &7lệnh"));
-            s.sendMessage(Text.of("&b/astrax &freload | alerts | debug | review | top | banwave [run|remove <tên>]"));
-            s.sendMessage(Text.of("&b/astrax &finfo|vl|status|probe|ban|clear <tên> | record <tên> legit|cheat|off"));
+            s.sendMessage(Text.of("&b/astrax &freload | alerts | debug | review | top"));
+            s.sendMessage(Text.of("&b/astrax &finfo|vl|status|probe|fp|ban|clear <tên> | record <tên> legit|cheat|off"));
             return true;
         }
         if (sub.equals("alerts") && s instanceof Player me) {
@@ -344,13 +331,6 @@ public final class AstraxAnti extends JavaPlugin {
                     .sorted((x, y) -> Double.compare(ViolationManager.total(y), ViolationManager.total(x))).limit(10)
                     .forEach(r -> s.sendMessage(r.name + " VL=" + String.format("%.1f", ViolationManager.total(r))));
             s.sendMessage("Hết danh sách.");
-            return true;
-        }
-        if (sub.equals("banwave")) {
-            if (a.length == 2 && a[1].equalsIgnoreCase("run")) s.sendMessage("Đã xử lý " + punishService.runWave());
-            else if (a.length == 3 && a[1].equalsIgnoreCase("remove"))
-                s.sendMessage(punishService.unqueue(a[2]) ? "Đã bỏ khỏi hàng đợi." : "Không có trong hàng đợi.");
-            else s.sendMessage("Đang chờ ban: " + punishService.waiting());
             return true;
         }
         if (sub.equals("review")) {
@@ -366,6 +346,13 @@ public final class AstraxAnti extends JavaPlugin {
         }
         if (a.length < 2) return false;
         Player p = Bukkit.getPlayerExact(a[1]);
+        if (sub.equals("fp") && p == null) {
+            var offline = Bukkit.getOfflinePlayer(a[1]);
+            punishService.falsePositive(offline.getUniqueId(), a[1]);
+            clearViolations(offline.getUniqueId());
+            s.sendMessage("Đã xoá lịch sử phạt của " + a[1] + ". Nếu đã bị ban: /pardon " + a[1]);
+            return true;
+        }
         if (p == null) { s.sendMessage("Người chơi không online."); return true; }
         var r = violations.get(p.getUniqueId());
         switch (sub) {
@@ -392,6 +379,11 @@ public final class AstraxAnti extends JavaPlugin {
             }
             case "vl" -> { s.sendMessage(r.vl.toString()); r.history.forEach(s::sendMessage); }
             case "ban" -> punishService.manualBan(p);
+            case "fp" -> {
+                punishService.falsePositive(p.getUniqueId(), p.getName());
+                clearViolations(p.getUniqueId());
+                s.sendMessage("Đã xoá vi phạm, miễn phạt tự động 24 giờ. Nếu đã bị ban: /pardon " + p.getName());
+            }
             case "probe" -> s.sendMessage(probes.spawn(p) ? "Đã đặt bẫy sau lưng " + p.getName() : "Không đặt được bẫy.");
             case "clear" -> { punishService.reset(p.getUniqueId()); r.vl.clear(); r.buffer.clear(); r.level = Level.INFO; }
             case "record" -> {

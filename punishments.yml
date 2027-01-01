@@ -1,55 +1,72 @@
-# Tin nhắn dùng mã màu &, xuống dòng bằng \n. %case% = mã vụ việc để khiếu nại.
-broadcast: "&3&lASTRAX &8» &f%player% &7đã bị xử lý vì &cgian lận&7."   # để "" nếu không muốn thông báo cả server
-# off = không làm gì | dry-run = chỉ ghi "sẽ phạt" | enforce = phạt thật
-mode: enforce
-window-minutes: 10       # chỉ đếm vi phạm gần đây
-remember-days: 30        # nhớ số lần đã phạt để lên bậc
-min-quality: 0.5         # ping cao / lag quá mức này thì không phạt
-safety:
-  max-per-10-minutes: 5  # quá số này thì tự ngưng phạt (nghi check lỗi), /astrax reload để mở lại
-ban-wave:
-  interval-minutes: 60   # lệnh bắt đầu bằng "wave:" được gom lại chạy theo đợt
-manual-ban-command: "ban %player% AstraxAnti"
+# Cách viết giống Grim:  "MỐC:LẶP lệnh"
+#   MỐC = số lần vi phạm thì chạy lệnh
+#   LẶP = sau mốc, cứ thêm bấy nhiêu lần thì chạy lại (0 = chỉ chạy 1 lần)
+# [alert] báo staff | [log] ghi punishments.log | [webhook] gửi Discord
+# [kick] <tin nhắn> kick có màu | còn lại là lệnh console
+# Biến: %player% %check_name% %vl% %verbose% %case%
+# Lệnh tempban cần plugin ban (LiteBans, EssentialsX...). Mặc định dùng /ban có sẵn.
 
-# steps: lần 1 chạy bước 1, lần 2 bước 2, ... (hết bước thì lặp bước cuối)
-# "kick: <tin nhắn>" | "wave: <lệnh>" | "<lệnh console>"
-# biến: %player% %uuid% %group% %flags% %checks%
-# --- chống bắt nhầm ---
-min-waves: 2             # bằng chứng phải đến từ ít nhất 2 đợt
-wave-gap-seconds: 30     # hai đợt cách nhau ít nhất ngần này
-strong-checks: [trap, bad-pitch, reach, silent-aim, wall-hit, snap-back, multi-aura]
-strong-flags-for-ban: 3  # không đủ thì chỉ kick, không ban
-groups:
-  trap:
-    checks: [trap]
-    flags: 2               # với buffer 2 là 4 lần đánh trúng bẫy
-    min-checks: 1
-    min-waves: 2
-    steps:
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fTự động tấn công\n&7Mã vụ việc: &b%case%"
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fTự động tấn công\n&7Mã vụ việc: &b%case%"
-      - "ban %player% AstraxAnti: KillAura (ma %case%)"
-  aim:
-    checks: [move-fix, aim-gcd, aim-constant, aim-snap, aim-lock, snap-back, silent-aim]
-    flags: 8             # tổng số lần vi phạm trong nhóm
-    min-checks: 2        # ít nhất 2 check khác nhau
-    steps:
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fHành vi ngắm bất thường\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fHành vi ngắm bất thường\n&7Mã vụ việc: &b%case%\n\n&8Vi phạm tiếp theo sẽ bị cấm."
-      - "ban %player% AstraxAnti: Hành vi ngắm bất thường (ma %case%)"
-  combat:
-    checks: [reach, multi-aura, wall-hit, switch-aura, no-swing, autoclick, bad-state]
-    flags: 10
-    min-checks: 2
-    steps:
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fGiao tranh bất thường\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fGiao tranh bất thường\n&7Mã vụ việc: &b%case%\n\n&8Vi phạm tiếp theo sẽ bị cấm."
-      - "ban %player% AstraxAnti: Giao tranh bất thường (ma %case%)"
-  impossible:            # client thật không thể làm được
-    min-waves: 1
+mode: enforce            # enforce = phạt thật | dry-run = chỉ ghi log | off
+
+safety:                  # chống bắt nhầm, chỉ áp dụng cho lệnh kick/ban
+  min-quality: 0.5       # đang lag / ping cao thì hoãn phạt
+  max-punishments: 5     # quá số này trong 10 phút thì ngưng phạt
+  same-check-players: 4  # 1 check báo từ ngần này người = nghi check lỗi
+
+Punishments:
+  Impossible:
+    remove-violations-after: 300
+    min-waves: 1         # phải tái diễn qua mấy đợt (cách nhau 30 giây)
     checks: [bad-pitch]
-    flags: 3
-    min-checks: 1
-    steps:
-      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fDữ liệu client không hợp lệ\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
-      - "ban %player% AstraxAnti: Dữ liệu client không hợp lệ (ma %case%)"
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "3:0 [kick] &3&lASTRAX\n\n&cGóc nhìn không hợp lệ\n&7Mã: &b%case%"
+      - "6:0 ban %player% Unfair Advantage (%check_name%)"
+
+  KillAura:
+    remove-violations-after: 600
+    min-waves: 2
+    checks: [trap, multi-aura, silent-aim, snap-back]
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "5:5 [webhook]"
+      - "8:0 [kick] &3&lASTRAX\n\n&cKillAura / Silent Aim\n&7Mã: &b%case%"
+      - "20:20 ban %player% Unfair Advantage (%check_name%)"
+
+  Reach:
+    remove-violations-after: 600
+    min-waves: 2
+    checks: [reach]
+    commands:
+      - "1:1 [alert]"
+      - "1:1 [log]"
+      - "5:5 [webhook]"
+      - "8:0 [kick] &3&lASTRAX\n\n&cĐánh quá tầm\n&7Mã: &b%case%"
+      - "20:20 ban %player% Unfair Advantage (%check_name%)"
+
+  Combat:
+    remove-violations-after: 300
+    min-waves: 2
+    checks: [wall-hit, no-swing, switch-aura, bad-state]
+    commands:
+      - "2:2 [alert]"
+      - "2:2 [log]"
+      - "12:0 [kick] &3&lASTRAX\n\n&cGiao tranh bất thường\n&7Mã: &b%case%"
+
+  Aim:
+    remove-violations-after: 300
+    min-waves: 3
+    checks: [aim-lock, aim-snap]
+    commands:
+      - "2:2 [alert]"
+      - "2:2 [log]"
+      - "15:0 [kick] &3&lASTRAX\n\n&cHành vi ngắm bất thường\n&7Mã: &b%case%"
+
+  Weak:                  # tín hiệu dễ nhầm: chỉ báo, không phạt
+    remove-violations-after: 300
+    checks: [aim-gcd, aim-constant, move-fix, autoclick, ml]
+    commands:
+      - "3:3 [alert]"
+      - "3:3 [log]"

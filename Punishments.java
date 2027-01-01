@@ -34,10 +34,12 @@ public final class Punishments {
         return n;
     }
 
-    /** Ban chỉ khi đủ bằng chứng mạnh, nhóm tín hiệu yếu không bao giờ tự ban. */
-    public static boolean strongEnough(Map<String, Integer> counts, Collection<String> strong, int need) {
-        return counts.entrySet().stream().filter(e -> strong.contains(e.getKey()))
-                .mapToInt(Map.Entry::getValue).sum() >= need;
+    /** Số lần của một check trong cửa sổ riêng của nhóm (không xoá dữ liệu). */
+    public int counts(UUID id, long now, long keepMs, String check, long windowMs) {
+        int n = 0;
+        for (long t : flags.getOrDefault(id, Map.of()).getOrDefault(check, new ArrayDeque<>()))
+            if (now - t <= Math.min(windowMs, keepMs)) n++;
+        return n;
     }
 
     public void clearFlags(UUID id) { flags.remove(id); }

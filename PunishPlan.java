@@ -1,29 +1,35 @@
 package vn.astrax.anti.violation;
 
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
-/** Luật xử phạt theo nhóm check. */
+/** Lệnh xử phạt dạng "mốc:lặp lệnh". */
 public final class PunishPlan {
-    public record Group(String name, Set<String> checks, int flags, int minChecks, List<String> steps) {}
-
-    /** Nhóm đầu tiên đạt ngưỡng, hoặc null. ML không bao giờ được tính. */
-    public static Group match(Map<String, Integer> counts, List<Group> groups) {
-        for (Group g : groups) {
-            int total = 0, distinct = 0;
-            for (var e : counts.entrySet()) {
-                if (e.getKey().equals("ml") || !g.checks().contains(e.getKey())) continue;
-                total += e.getValue();
-                distinct++;
-            }
-            if (g.flags() > 0 && total >= g.flags() && distinct >= g.minChecks() && !g.steps().isEmpty()) return g;
+    public record Command(int threshold, int interval, String action) {
+        /** Lệnh đụng tới người chơi (kick, ban...), cần qua các lớp chống bắt nhầm. */
+        public boolean punishes() {
+            return !(action.equals("[alert]") || action.equals("[log]") || action.equals("[webhook]"));
         }
-        return null;
     }
 
-    /** previous = số lần đã bị phạt trước đó. */
-    public static String step(Group g, int previous) {
-        return g.steps().get(Math.max(0, Math.min(previous, g.steps().size() - 1)));
+    /** null nếu viết sai. */
+    public static Command parse(String line) {
+        var m = java.util.regex.Pattern.compile("(?s)(\\d{1,6}):(\\d{1,6}) +(.+)").matcher(line.trim());
+        if (!m.matches() || Integer.parseInt(m.group(1)) == 0) return null;
+        return new Command(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.group(3));
     }
+
+    private final Map<String, Integer> fired = new HashMap<>();
+
+    /** Lệnh đến hạn chưa. Chỉ coi là đã chạy khi gọi mark, nên lệnh bị hoãn vẫn chạy sau. */
+    public boolean due(String key, Command c, int count) {
+        if (count < c.threshold()) { fired.remove(key); return false; }
+        Integer last = fired.get(key);
+        if (last == null) return true;
+        if (count < last) { fired.put(key, count); return false; }
+        return c.interval() > 0 && count - last >= c.interval();
+    }
+
+    public void mark(String key, int count) { fired.put(key, count); }
+    public void reset(String prefix) { fired.keySet().removeIf(k -> k.startsWith(prefix)); }
 }
