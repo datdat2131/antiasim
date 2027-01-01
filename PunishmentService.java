@@ -1,6 +1,5 @@
 package vn.astrax.anti;
 
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -65,10 +64,20 @@ final class PunishmentService {
         Map<String, Integer> counts = counts(id);
         PunishPlan.Group g = PunishPlan.match(counts, groups);
         if (g == null) return;
-        String step = fill(PunishPlan.step(g, count(id)), p.getName(), id)
+        // bằng chứng phải trải ra nhiều đợt, một pha lag hay một pha flick không đủ
+        int needWaves = yml.getInt("groups." + g.name() + ".min-waves", yml.getInt("min-waves", 2));
+        int waves = history.waves(id, g.checks(), System.currentTimeMillis(),
+                yml.getLong("window-minutes", 10) * 60_000L, yml.getLong("wave-gap-seconds", 30) * 1000L);
+        if (waves < needWaves) return;
+        String chosen = PunishPlan.step(g, count(id));
+        if (!chosen.startsWith("kick:") && !Punishments.strongEnough(counts,
+                yml.getStringList("strong-checks"), yml.getInt("strong-flags-for-ban", 3)))
+            chosen = g.steps().get(0);   // chưa đủ bằng chứng mạnh: chỉ dùng bước đầu
+        String step = fill(chosen, p.getName(), id)
                 .replace("%group%", g.name())
                 .replace("%flags%", String.valueOf(counts.values().stream().mapToInt(Integer::intValue).sum()))
-                .replace("%checks%", counts.keySet().toString());
+                .replace("%checks%", counts.keySet().toString())
+                .replace("%case%", Long.toString(System.currentTimeMillis(), 36).toUpperCase(Locale.ROOT));
 
         if (!mode.equals("enforce")) {
             history.clearFlags(id);   // tránh lặp lại liên tục
@@ -90,9 +99,13 @@ final class PunishmentService {
             history.addKick(id, System.currentTimeMillis(), memory());
             history.clearFlags(id);
             plugin.clearViolations(id);
-            log("PHẠT " + p.getName() + " [" + g.name() + "] " + counts + ": " + step);
+            log("&cPHẠT &f" + p.getName() + " &8[&b" + g.name() + "&8] &7" + counts + ": " + step.replace("\n", " "));
+            String shout = yml.getString("broadcast", "");
+            if (!shout.isEmpty() && !step.startsWith("wave:"))
+                for (Player online : Bukkit.getOnlinePlayers())
+                    online.sendMessage(Text.of(shout.replace("%player%", p.getName())));
             if (step.startsWith("kick:")) {
-                p.kick(Component.text(step.substring(5).trim()));
+                p.kick(Text.of(step.substring(5).trim()));
             } else if (step.startsWith("wave:")) {
                 wave.setProperty(p.getName(), step.substring(5).trim());
                 write("banwave.properties", wave);
@@ -153,8 +166,8 @@ final class PunishmentService {
 
     private void log(String message) {
         plugin.announce(message);
-        plugin.append("punishments.log", Instant.now() + " " + message);
-        plugin.notifyDiscord(message);
+        plugin.append("punishments.log", Instant.now() + " " + Text.plain(message));
+        plugin.notifyDiscord(Text.plain(message));
     }
 
     private void read(String name, Properties into) {

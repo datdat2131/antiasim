@@ -15,10 +15,12 @@ dashboard:
   port: 8765
   token: ""              # trống = tự sinh
 checks:
-  aim-gcd:      {enabled: true, buffer: 5}
+  trap:         {enabled: true, buffer: 2}
+  move-fix:     {enabled: true, buffer: 3}
+  aim-gcd:      {enabled: true, buffer: 8}
   aim-constant: {enabled: true, buffer: 5}
   aim-snap:     {enabled: true, buffer: 2}
-  aim-lock:     {enabled: true, buffer: 1}
+  aim-lock:     {enabled: true, buffer: 2}
   snap-back:    {enabled: true, buffer: 2}
   bad-pitch:    {enabled: true, buffer: 1}
   no-swing:     {enabled: true, buffer: 3}
@@ -30,6 +32,10 @@ checks:
   bad-state:    {enabled: true, buffer: 3}
   autoclick:    {enabled: true, buffer: 3}
   ml:           {enabled: true, buffer: 5}
+probe:
+  enabled: true
+  interval-seconds: 15     # tối đa một bẫy mỗi ngần này, khi đang giao tranh
+  lifetime-ticks: 30
 thresholds:
   snap-angle: 35.0
   lock-mean-error: 1.2   # độ
@@ -40,7 +46,7 @@ thresholds:
 
 alerts:
   cooldown-seconds: 3
-  format: "[AstraxAnti] %player% » %check% x%count% VL=%vl% ping=%ping% (%info%)"
+  format: "&3&lASTRAX &8» &f%player% &7nghi &c%check% &8[&ex%count%&8] &7VL &f%vl% &8| &7ping &f%ping% &8(%info%)"
 exempt:
   worlds: []
   names: []

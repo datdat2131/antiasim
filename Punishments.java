@@ -20,6 +20,26 @@ public final class Punishments {
         return out;
     }
 
+    /** Số đợt tách biệt: mỗi đợt mới phải cách đầu đợt trước ít nhất gapMs. */
+    public int waves(UUID id, Set<String> checks, long now, long windowMs, long gapMs) {
+        List<Long> all = new ArrayList<>();
+        flags.getOrDefault(id, Map.of()).forEach((check, times) -> {
+            if (checks.contains(check)) for (long t : times) if (now - t <= windowMs) all.add(t);
+        });
+        Collections.sort(all);
+        int n = 0;
+        long start = 0;
+        for (long t : all)
+            if (n == 0 || t - start >= gapMs) { n++; start = t; }
+        return n;
+    }
+
+    /** Ban chỉ khi đủ bằng chứng mạnh, nhóm tín hiệu yếu không bao giờ tự ban. */
+    public static boolean strongEnough(Map<String, Integer> counts, Collection<String> strong, int need) {
+        return counts.entrySet().stream().filter(e -> strong.contains(e.getKey()))
+                .mapToInt(Map.Entry::getValue).sum() >= need;
+    }
+
     public void clearFlags(UUID id) { flags.remove(id); }
 
     public int kickCount(UUID id, long now, long windowMs) {

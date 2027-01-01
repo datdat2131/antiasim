@@ -15,6 +15,8 @@ public final class ViolationManager {
 
     public static String category(String check) {
         return switch (check) {
+            case "move-fix" -> "movement";
+            case "trap" -> "trap";
             case "snap-back", "bad-pitch", "aim-gcd", "aim-constant", "aim-snap" -> "rotation";
             case "aim-lock", "silent-aim", "switch-aura" -> "target";
             case "ml" -> "ml";

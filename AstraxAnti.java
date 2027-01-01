@@ -27,6 +27,7 @@ public final class AstraxAnti extends JavaPlugin {
     private volatile String stateJson = "{\"players\":[],\"stats\":{},\"checks\":{}}";
     private final Set<UUID> debuggers = new HashSet<>();
     private PunishmentService punishService;
+    ProbeService probes;
     private final Set<UUID> muted = new HashSet<>();
     private final Map<String, Long> lastAlert = new HashMap<>();
     private final ViolationManager violations = new ViolationManager();
@@ -44,6 +45,9 @@ public final class AstraxAnti extends JavaPlugin {
         saveDefaultConfig();
         load();
         punishService = new PunishmentService(this);
+        probes = new ProbeService(this);
+        Bukkit.getPluginManager().registerEvents(probes, this);
+        Bukkit.getScheduler().runTaskTimer(this, this::autoProbe, 40, 20);
         Bukkit.getScheduler().runTaskTimer(this, () -> punishService.tick(), 1200, 1200);
         Bukkit.getPluginManager().registerEvents(new CombatListener(this), this);
         Bukkit.getOnlinePlayers().forEach(this::track);
@@ -60,6 +64,7 @@ public final class AstraxAnti extends JavaPlugin {
                 d.history.add(now, p.getBoundingBox());
                 refresh(p, d);
                 if (overloaded) d.lagUntil = now + 1000;
+                checkMovement(p, d, now);
             }
         }, 1, 1);
         Bukkit.getScheduler().runTaskTimer(this, () -> {
@@ -68,8 +73,38 @@ public final class AstraxAnti extends JavaPlugin {
         }, 20, 20);
     }
 
+    private void checkMovement(Player p, PlayerData d, long now) {
+        var at = p.getLocation();
+        double dx = at.getX() - d.lastX, dz = at.getZ() - d.lastZ;
+        d.lastX = at.getX();
+        d.lastZ = at.getZ();
+        boolean eligible = !d.exempt && now >= d.lagUntil && now >= d.moveExemptUntil
+                && p.isSprinting() && !p.isFlying() && !p.isSwimming() && !p.isInWater();
+        if (eligible) {
+            String below = at.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).getType().name();
+            eligible = !below.contains("ICE") && !below.contains("SLIME");   // trơn: quán tính dài
+        }
+        if (d.movement.tick(dx, dz, at.getYaw(), eligible))
+            flag(p.getUniqueId(), "move-fix", "chạy lệch hướng nhìn");
+    }
+
+    /** Đặt bẫy ngẫu nhiên cho người đang giao tranh. */
+    private void autoProbe() {
+        var check = settings.checks().get("trap");
+        if (!getConfig().getBoolean("probe.enabled") || check == null || !check.enabled()) return;
+        long now = System.currentTimeMillis();
+        long every = getConfig().getLong("probe.interval-seconds", 15) * 1000;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            PlayerData d = data.get(p.getUniqueId());
+            if (d == null || d.exempt || now < d.lagUntil || now - d.lastAttack > 5000) continue;
+            if (now - d.lastProbe < every || Math.random() > 0.5) continue;
+            if (probes.spawn(p)) d.lastProbe = now;
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (probes != null) probes.clear();
         if (packets != null) PacketEvents.getAPI().getEventManager().unregisterListener(packets);
         if (dashboard != null) dashboard.stop();
         io.shutdown();
@@ -121,6 +156,12 @@ public final class AstraxAnti extends JavaPlugin {
     void refresh(Player p, PlayerData d) {
         GameMode m = p.getGameMode();
         d.ping = p.getPing();
+        // ping nhảy mạnh = mạng không ổn định: ngưng phán xét 3 giây
+        if (d.lastPing >= 0 && Math.abs(d.ping - d.lastPing) > 100) {
+            d.lagUntil = System.currentTimeMillis() + 3000;
+            d.lags.add(System.currentTimeMillis());
+        }
+        d.lastPing = d.ping;
         d.exempt = p.hasPermission("astrax.bypass") || p.isInsideVehicle() || p.isGliding()
                 || m == GameMode.CREATIVE || m == GameMode.SPECTATOR
                 || d.ping > getConfig().getInt("skip-if-ping-above")
@@ -254,11 +295,11 @@ public final class AstraxAnti extends JavaPlugin {
     }
 
     void announce(String message) {
-        String text = message.startsWith("[") ? message : "[AstraxAnti] " + message;
-        getLogger().info(text);
+        String text = message.startsWith("&3&lASTRAX") ? message : "&3&lASTRAX &8» &7" + message;
+        getLogger().info(Text.plain(text));
         for (Player staff : Bukkit.getOnlinePlayers())
             if (staff.hasPermission("astrax.alerts") && !muted.contains(staff.getUniqueId()))
-                staff.sendMessage(text);
+                staff.sendMessage(Text.of(text));
     }
 
     void notifyDiscord(String message) {
@@ -278,7 +319,7 @@ public final class AstraxAnti extends JavaPlugin {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String alias, String[] a) {
         if (a.length == 1)
-            return List.of("help", "reload", "alerts", "debug", "review", "top", "banwave", "info", "vl", "status", "ban", "clear", "record")
+            return List.of("help", "reload", "alerts", "debug", "review", "top", "banwave", "info", "vl", "status", "ban", "clear", "record", "probe")
                     .stream().filter(x -> x.startsWith(a[0].toLowerCase(Locale.ROOT))).toList();
         return null; // gợi ý tên người chơi
     }
@@ -288,8 +329,9 @@ public final class AstraxAnti extends JavaPlugin {
         String sub = a.length == 0 ? "" : a[0].toLowerCase(Locale.ROOT);
         if (sub.equals("reload")) { reloadConfig(); load(); punishService.reload(); s.sendMessage("Đã tải lại."); return true; }
         if (sub.isEmpty() || sub.equals("help")) {
-            s.sendMessage("/astrax reload | alerts | debug | review | top | banwave [run|remove <tên>]");
-            s.sendMessage("/astrax info|vl|status|ban|clear <tên> | record <tên> legit|cheat|off");
+            s.sendMessage(Text.of("&3&lASTRAX ANTICHEAT &8— &7lệnh"));
+            s.sendMessage(Text.of("&b/astrax &freload | alerts | debug | review | top | banwave [run|remove <tên>]"));
+            s.sendMessage(Text.of("&b/astrax &finfo|vl|status|probe|ban|clear <tên> | record <tên> legit|cheat|off"));
             return true;
         }
         if (sub.equals("alerts") && s instanceof Player me) {
@@ -333,7 +375,7 @@ public final class AstraxAnti extends JavaPlugin {
                 var v = Consensus.evaluate(r.vl, Consensus.quality(p.getPing(), d.recentLags()));
                 Map<String, Integer> counts = punishService.counts(p.getUniqueId());
                 int total = counts.values().stream().mapToInt(Integer::intValue).sum();
-                s.sendMessage(p.getName() + ": nghi ngờ " + Math.round(v.confidence() * 100) + "% (" + v.label() + ")");
+                s.sendMessage(Text.of("&3&lASTRAX &8» &f" + p.getName() + " &7nghi ngờ &c" + Math.round(v.confidence() * 100) + "% &8(" + v.label() + ")"));
                 s.sendMessage("Đòn đánh=" + d.hits + " vung tay=" + d.swings + " trúng="
                         + (d.swings == 0 ? 0 : Math.min(100, d.hits * 100 / d.swings)) + "%");
                 s.sendMessage("Số lần vi phạm=" + total + " " + counts
@@ -350,6 +392,7 @@ public final class AstraxAnti extends JavaPlugin {
             }
             case "vl" -> { s.sendMessage(r.vl.toString()); r.history.forEach(s::sendMessage); }
             case "ban" -> punishService.manualBan(p);
+            case "probe" -> s.sendMessage(probes.spawn(p) ? "Đã đặt bẫy sau lưng " + p.getName() : "Không đặt được bẫy.");
             case "clear" -> { punishService.reset(p.getUniqueId()); r.vl.clear(); r.buffer.clear(); r.level = Level.INFO; }
             case "record" -> {
                 String mode = a.length > 2 ? a[2].toLowerCase(Locale.ROOT) : "";

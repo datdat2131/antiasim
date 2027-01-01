@@ -21,10 +21,15 @@ final class PlayerData {
 
     volatile boolean swung = true;
     volatile int swings;              // chỉ luồng netty ghi
+    final MovementAnalyzer movement = new MovementAnalyzer();
+    long moveExemptUntil;             // sau khi bị đánh / bị đẩy
+    double lastX, lastZ;
+    long lastProbe;                   // chỉ main thread
     int hits;                         // chỉ main thread
     volatile long lastAttack, lastPacket, lagUntil;
     volatile boolean exempt = true, digging;
     volatile int ping;
+    int lastPing = -1;
     float yaw, pitch;                 // luồng netty
     int lastTarget, lastTick;
     double lastBearing;

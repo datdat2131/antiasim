@@ -1,5 +1,7 @@
+# Tin nhắn dùng mã màu &, xuống dòng bằng \n. %case% = mã vụ việc để khiếu nại.
+broadcast: "&3&lASTRAX &8» &f%player% &7đã bị xử lý vì &cgian lận&7."   # để "" nếu không muốn thông báo cả server
 # off = không làm gì | dry-run = chỉ ghi "sẽ phạt" | enforce = phạt thật
-mode: dry-run
+mode: enforce
 window-minutes: 10       # chỉ đếm vi phạm gần đây
 remember-days: 30        # nhớ số lần đã phạt để lên bậc
 min-quality: 0.5         # ping cao / lag quá mức này thì không phạt
@@ -12,27 +14,42 @@ manual-ban-command: "ban %player% AstraxAnti"
 # steps: lần 1 chạy bước 1, lần 2 bước 2, ... (hết bước thì lặp bước cuối)
 # "kick: <tin nhắn>" | "wave: <lệnh>" | "<lệnh console>"
 # biến: %player% %uuid% %group% %flags% %checks%
+# --- chống bắt nhầm ---
+min-waves: 2             # bằng chứng phải đến từ ít nhất 2 đợt
+wave-gap-seconds: 30     # hai đợt cách nhau ít nhất ngần này
+strong-checks: [trap, bad-pitch, reach, silent-aim, wall-hit, snap-back, multi-aura]
+strong-flags-for-ban: 3  # không đủ thì chỉ kick, không ban
 groups:
+  trap:
+    checks: [trap]
+    flags: 2               # với buffer 2 là 4 lần đánh trúng bẫy
+    min-checks: 1
+    min-waves: 2
+    steps:
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fTự động tấn công\n&7Mã vụ việc: &b%case%"
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fTự động tấn công\n&7Mã vụ việc: &b%case%"
+      - "ban %player% AstraxAnti: KillAura (ma %case%)"
   aim:
-    checks: [aim-gcd, aim-constant, aim-snap, aim-lock, snap-back, silent-aim]
+    checks: [move-fix, aim-gcd, aim-constant, aim-snap, aim-lock, snap-back, silent-aim]
     flags: 8             # tổng số lần vi phạm trong nhóm
     min-checks: 2        # ít nhất 2 check khác nhau
     steps:
-      - "kick: AstraxAnti: hành vi ngắm bất thường"
-      - "kick: AstraxAnti: cảnh cáo lần cuối"
-      - "wave: ban %player% AstraxAnti aim"
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fHành vi ngắm bất thường\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fHành vi ngắm bất thường\n&7Mã vụ việc: &b%case%\n\n&8Vi phạm tiếp theo sẽ bị cấm."
+      - "ban %player% AstraxAnti: Hành vi ngắm bất thường (ma %case%)"
   combat:
     checks: [reach, multi-aura, wall-hit, switch-aura, no-swing, autoclick, bad-state]
     flags: 10
     min-checks: 2
     steps:
-      - "kick: AstraxAnti: giao tranh bất thường"
-      - "kick: AstraxAnti: cảnh cáo lần cuối"
-      - "wave: ban %player% AstraxAnti combat"
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fGiao tranh bất thường\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&c&lCẢNH CÁO LẦN CUỐI\n&7Lý do: &fGiao tranh bất thường\n&7Mã vụ việc: &b%case%\n\n&8Vi phạm tiếp theo sẽ bị cấm."
+      - "ban %player% AstraxAnti: Giao tranh bất thường (ma %case%)"
   impossible:            # client thật không thể làm được
+    min-waves: 1
     checks: [bad-pitch]
     flags: 3
     min-checks: 1
     steps:
-      - "kick: AstraxAnti: gói tin không hợp lệ"
-      - "ban %player% AstraxAnti"
+      - "kick: &3&lASTRAX ANTICHEAT\n\n&e&lBạn đã bị kick\n&7Lý do: &fDữ liệu client không hợp lệ\n&7Mã vụ việc: &b%case%\n\n&8Tắt mọi phần mềm hỗ trợ trước khi vào lại."
+      - "ban %player% AstraxAnti: Dữ liệu client không hợp lệ (ma %case%)"

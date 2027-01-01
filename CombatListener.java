@@ -2,6 +2,7 @@ package vn.astrax.anti;
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -29,10 +30,25 @@ final class CombatListener implements Listener {
         d.rotation.reset();
     }
 
+    // bị đánh, bị đẩy: hướng bay không theo phím bấm
+    @EventHandler public void hurt(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (e.getEntity() instanceof Player p) shoved(p);
+    }
+    @EventHandler public void velocity(PlayerVelocityEvent e) { shoved(e.getPlayer()); }
+
+    private void shoved(Player p) {
+        PlayerData d = plugin.data.get(p.getUniqueId());
+        if (d != null) d.moveExemptUntil = System.currentTimeMillis() + 1500;
+    }
+
     @EventHandler
     public void attack(PrePlayerAttackEntityEvent e) {
         Player p = e.getPlayer();
         PlayerData d = plugin.data.get(p.getUniqueId());
+        if (d != null && plugin.probes.hit(p, e.getAttacked())) {
+            e.setCancelled(true);
+            return;
+        }
         if (d == null || !(e.getAttacked() instanceof LivingEntity target)) return;
         plugin.refresh(p, d);
         long now = System.currentTimeMillis();
@@ -55,10 +71,6 @@ final class CombatListener implements Listener {
         }
         if (tick == d.lastTick && target.getEntityId() != d.lastTarget)
             plugin.flag(p.getUniqueId(), "multi-aura", "2 mục tiêu/tick");
-        if (!p.hasLineOfSight(target)) {
-            plugin.flag(p.getUniqueId(), "wall-hit", "bị che khuất");
-            bad = true;
-        }
         Vector look = target.getLocation().toVector().subtract(p.getLocation().toVector());
         double turn = Math.toDegrees(Math.atan2(-look.getX(), look.getZ()));
         if (target.getEntityId() != d.lastTarget && now - d.lastHit < 150
@@ -84,12 +96,19 @@ final class CombatListener implements Listener {
             plugin.flag(p.getUniqueId(), "reach", String.format("%.2f ping=%d", dist, d.ping));
             bad = true;
         }
+        // Silent aim: client cũ gửi đòn đánh trước góc xoay mới, nên xét cả góc của tick sau
         BoundingBox wide = box.clone().expand(s.expand() + slack);
-        if (!wide.contains(eye) && wide.rayTrace(eye, p.getEyeLocation().getDirection(), 8) == null) {
-            plugin.flag(p.getUniqueId(), "silent-aim", "tia nhìn trượt hitbox");
+        if (!wide.contains(eye) && wide.rayTrace(eye, p.getEyeLocation().getDirection(), 8) == null)
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (p.isOnline() && wide.rayTrace(p.getEyeLocation().toVector(),
+                        p.getEyeLocation().getDirection(), 8) == null)
+                    plugin.flag(p.getUniqueId(), "silent-aim", "tia nhìn trượt hitbox");
+            });
+
+        if (!p.hasLineOfSight(target) && hidden(p, box)) {
+            plugin.flag(p.getUniqueId(), "wall-hit", "bị che khuất");
             bad = true;
         }
-
         Location from = p.getEyeLocation();
         Vector aimAt = box.getCenter().subtract(eye);
         d.timeline.add(new vn.astrax.anti.analysis.Timeline.Event(now, "hit", from.getYaw(), from.getPitch(),
@@ -102,6 +121,19 @@ final class CombatListener implements Listener {
         }
         plugin.evaluateMl(p, d);
         if (bad && plugin.getConfig().getBoolean("cancel-hits")) e.setCancelled(true);
+    }
+
+    /** Chỉ coi là xuyên tường khi chân, giữa và đỉnh hitbox đều bị khối che. */
+    private static boolean hidden(Player p, BoundingBox box) {
+        Location eye = p.getEyeLocation();
+        double x = (box.getMinX() + box.getMaxX()) / 2, z = (box.getMinZ() + box.getMaxZ()) / 2;
+        for (double y : new double[]{box.getMinY() + 0.1, (box.getMinY() + box.getMaxY()) / 2, box.getMaxY() - 0.1}) {
+            Vector to = new Vector(x, y, z).subtract(eye.toVector());
+            double length = to.length();
+            if (length < 0.5 || p.getWorld().rayTraceBlocks(eye, to.normalize(), length,
+                    FluidCollisionMode.NEVER, true) == null) return false;
+        }
+        return true;
     }
 
     private static double clamp(double v, double a, double b) { return Math.max(a, Math.min(v, b)); }
